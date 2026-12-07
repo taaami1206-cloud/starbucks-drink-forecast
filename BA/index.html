@@ -1251,6 +1251,14 @@
         if (old) { Object.assign(old, item); updated++; }
         else { questions.push(item); byId.set(item.id, item); added++; }
       });
+      // ファイルに「消す問題」のリストがあれば消す（4択をやめたときなど）
+      let removed = 0;
+      if (Array.isArray(data.removeIds) && data.removeIds.length) {
+        const rm = new Set(data.removeIds.map(String));
+        const before = questions.length;
+        questions = questions.filter((q) => !rm.has(q.id));
+        removed = before - questions.length;
+      }
       saveQ();
       if (data.progress && typeof data.progress === 'object') {
         progress = { ...progress, ...data.progress };
@@ -1258,7 +1266,7 @@
       }
       current = null;
       renderSettings();
-      toast(`追加 ${added}問・更新 ${updated}問`);
+      toast(`追加 ${added}問・更新 ${updated}問${removed ? `・削除 ${removed}問` : ''}`);
     } catch (err) {
       alert('ファイルを読み込めませんでした：' + err.message);
     }

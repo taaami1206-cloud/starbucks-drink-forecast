@@ -139,6 +139,14 @@
   .blank.ok .ans-in { background: #eef7f1; }
   .blank.ng .ans-in { background: #fbeeee; }
   .notebook .next-row { margin-top: 16px; }
+  .nb-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .nb-mode { margin-left: auto; font: inherit; font-size: 13px; border: 1px solid #cfcac0; background: #fff; border-radius: 999px; padding: 4px 12px; color: var(--green-dark); }
+  .ink-box { flex: 1; min-width: 200px; position: relative; }
+  .ink-c { display: block; width: 100%; height: 110px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .ink-clr { position: absolute; right: 0; top: 4px; font: inherit; font-size: 12px; border: 1px solid #ddd; background: #fff; border-radius: 6px; padding: 2px 8px; color: var(--muted); }
+  .blank.ok .ink-c { background: #eef7f1; } .blank.ng .ink-c { background: #fbeeee; } .blank.unk .ink-c { background: #f6f3e8; }
+  .blank.unk { border-bottom-color: #c9a227; } .blank.unk .mark { color: #8a6d00; }
+  .blank .mark small { font-weight: 400; color: var(--muted); }
   .blank .mark { width: 100%; padding: 0 0 8px 2.6em; font-size: 16px; font-weight: 700; color: var(--x); }
   .blank.ok .mark { color: var(--o); }
   .blank .mark:empty { display: none; }
@@ -570,8 +578,10 @@
         </div>
         <div class="right">
         ${bl ? `<div class="notebook">
-          <div class="nb-head">ノート<span>ペンで線の上に書くと文字になります</span></div>
-          ${bl.map((b, k) => `<label class="blank"><span class="bk">${esc(b[0] || '答え')}</span><input class="ans-in" data-k="${k}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="${k + 1 < bl.length ? 'next' : 'done'}"><span class="mark"></span></label>`).join('')}
+          <div class="nb-head">ノート<span>${settings.typeMode ? '文字で入力（iPadはスクリブルでも書けます）' : '線の上に手書きで答えを書いてね'}</span><button class="nb-mode" id="nb-mode">${settings.typeMode ? '✍️ 手書きにする' : '⌨️ 文字で入力'}</button></div>
+          ${bl.map((b, k) => settings.typeMode
+            ? `<label class="blank"><span class="bk">${esc(b[0] || '答え')}</span><input class="ans-in" data-k="${k}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="${k + 1 < bl.length ? 'next' : 'done'}"><span class="mark"></span></label>`
+            : `<div class="blank ink-row" data-k="${k}"><span class="bk">${esc(b[0] || '答え')}</span><div class="ink-box"><canvas class="ink-c"></canvas><button class="ink-clr" type="button">消す</button></div><span class="mark"></span></div>`).join('')}
           <div class="next-row" id="check-row"><button class="btn" id="check">答え合わせ</button></div>
           <div id="result"></div>
         </div>` : ''}
@@ -671,27 +681,77 @@
       || (a.length >= 2 && e.includes(a) && a.length >= e.length * 0.6)
       || (e.length >= 2 && a.includes(e) && e.length >= a.length * 0.6));
   }
-  function setupBlanks(bl) {
-    const ins = [...document.querySelectorAll('.ans-in')];
-    let done = false;
-    const check = () => {
-      if (done) return;
-      if (!ins.some((x) => x.value.trim())) { toast('書いてから押してね（わからなければ「わからない」）'); return; }
-      done = true;
-      let ok = 0;
-      ins.forEach((x) => {
-        const b = bl[+x.dataset.k], r = judge(x.value, [b[1], ...b[2]].join('／'));
-        if (r) ok++;
-        x.readOnly = true;
-        x.parentElement.classList.add(r ? 'ok' : 'ng');
-        x.parentElement.querySelector('.mark').textContent = r ? '⭕' : '❌ ' + b[1];
+  // 手書きの線を Google の手書き認識に送って文字の候補をもらう（送るのは線の座標だけ。問題や答えは送らない）
+  async function recognize(strokes, w, h) {
+    const res = await fetch('https://inputtools.google.com/request?ime=handwriting&app=autodraw&cs=1&oe=UTF-8', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ options: 'enable_pre_space', requests: [{ writing_guide: { writing_area_width: Math.round(w), writing_area_height: Math.round(h) }, ink: strokes, language: 'ja' }] }),
+    });
+    const j = await res.json();
+    if (j[0] !== 'SUCCESS') throw new Error('recognize');
+    return (j[1][0] && j[1][0][1]) || [];
+  }
+  function inkRow(row) {
+    const canvas = row.querySelector('canvas'), ctx = canvas.getContext('2d');
+    const st = { strokes: [], canvas };
+    let cur = null, t0 = 0;
+    const size = () => {
+      const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+      canvas.width = r.width * dpr; canvas.height = r.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); redraw();
+    };
+    const seg = (s, i) => { ctx.beginPath(); ctx.moveTo(s[0][i - 1], s[1][i - 1]); ctx.lineTo(s[0][i], s[1][i]); ctx.stroke(); };
+    const redraw = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#1a3a8a'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      st.strokes.forEach((s) => { for (let i = 1; i < s[0].length; i++) seg(s, i); });
+    };
+    const pt = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, Math.round(performance.now() - t0)]; };
+    canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+    canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.onpointerdown = (e) => {
+      if (st.locked) return;
+      e.preventDefault();
+      if (e.pointerType === 'pen' && !settings.penOnly) { settings.penOnly = true; saveS(); }
+      if (settings.penOnly && e.pointerType === 'touch') { toast('いまは「ペンだけで書く」になっています（指で書くなら手書きメモの「ペンだけで書く」を外してね）'); return; }
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      if (!t0) t0 = performance.now();
+      const [x, y, t] = pt(e);
+      cur = [[x], [y], [t]]; st.strokes.push(cur);
+    };
+    canvas.onpointermove = (e) => {
+      if (!cur) return;
+      e.preventDefault();
+      ctx.strokeStyle = '#1a3a8a'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ((e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e]).forEach((ev) => {
+        const [x, y, t] = pt(ev); cur[0].push(x); cur[1].push(y); cur[2].push(t); seg(cur, cur[0].length - 1);
       });
-      const g = ok === bl.length ? 'o' : ok ? 't' : 'x';
-      recordGrade(current.id, g);
-      skipped.delete(current.id);
+    };
+    canvas.onpointerup = canvas.onpointercancel = () => { cur = null; };
+    row.querySelector('.ink-clr').onclick = () => { if (!st.locked) { st.strokes.length = 0; redraw(); } };
+    size();
+    return st;
+  }
+  function setupBlanks(bl) {
+    $('#nb-mode').onclick = () => { settings.typeMode = !settings.typeMode; saveS(); drawCard(); };
+    const typing = !!settings.typeMode;
+    const ins = [...document.querySelectorAll('.ans-in')];
+    const rows = typing ? [] : [...document.querySelectorAll('.ink-row')].map(inkRow);
+    let done = false;
+    const finish = (results) => {  // results: [true/false/null(読み取れず)]
+      const ok = results.filter((r) => r === true).length, unknown = results.some((r) => r === null);
       $('#check-row').style.display = 'none';
       $('#reveal-row').style.display = 'none';
       $('#answer').classList.remove('hidden');
+      if (unknown) {  // 通信できないときは自分でつける
+        $('#result').innerHTML = '<div class="judge ng">読み取れなかったので、答えを見て自分で ✕△◎ をつけてね</div>';
+        $('#grade').classList.add('show');
+        return;
+      }
+      const g = ok === bl.length ? 'o' : ok ? 't' : 'x';
+      recordGrade(current.id, g);
+      skipped.delete(current.id);
       $('#result').innerHTML = `
         <div class="judge ${g === 'o' ? 'ok' : 'ng'}">${g === 'o' ? '⭕ 正解！' : `${ok} / ${bl.length} 正解（記録は ${LABEL[g]}）`}</div>
         <div class="next-row">
@@ -703,6 +763,37 @@
         const p = progress[current.id]; if (p) { p.s = b.dataset.fix; p.streak = b.dataset.fix === 'o' ? Math.max(1, p.streak) : 0; saveP(); }
         toast('記録を ' + LABEL[b.dataset.fix] + ' にしました');
       }));
+    };
+    const show = (el, b, r, read) => {
+      el.classList.add(r === true ? 'ok' : r === null ? 'unk' : 'ng');
+      const rd = read ? `<small>（読み取り：${esc(read)}）</small>` : '';
+      el.querySelector('.mark').innerHTML = r === true ? '⭕ ' + rd : r === null ? '？ 読み取れませんでした　正解：' + esc(b[1]) : '❌ ' + esc(b[1]) + ' ' + rd;
+    };
+    const check = async () => {
+      if (done) return;
+      if (typing ? !ins.some((x) => x.value.trim()) : !rows.some((r) => r.strokes.length)) { toast('書いてから押してね（わからなければ「わからない」）'); return; }
+      done = true;
+      if (typing) {
+        const res = ins.map((x) => {
+          const b = bl[+x.dataset.k], r = judge(x.value, [b[1], ...b[2]].join('／'));
+          x.readOnly = true; show(x.parentElement, b, r, ''); return r;
+        });
+        return finish(res);
+      }
+      const btn = $('#check'); btn.disabled = true; btn.textContent = '読み取り中…';
+      rows.forEach((r) => (r.locked = true));
+      const res = await Promise.all(rows.map(async (r, k) => {
+        const b = bl[k], ans = [b[1], ...b[2]].join('／'), el = r.canvas.closest('.ink-row');
+        if (!r.strokes.length) { show(el, b, false, ''); return false; }
+        try {
+          const rect = r.canvas.getBoundingClientRect();
+          const cands = await recognize(r.strokes, rect.width, rect.height);
+          const hit = cands.find((c) => judge(c, ans));
+          show(el, b, !!hit, hit || cands[0] || '');
+          return !!hit;
+        } catch (_) { show(el, b, null, ''); return null; }
+      }));
+      finish(res);
     };
     $('#check').onclick = check;
     ins.forEach((x, k) => x.addEventListener('keydown', (e) => {

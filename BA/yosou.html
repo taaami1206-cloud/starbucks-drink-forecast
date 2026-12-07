@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="予想問題">
+<title>BA 予想問題クイズ</title>
+<style>
+  :root { --green:#00704a; --dark:#1e3932; --light:#d4e9e2; --cream:#f2f0eb; --muted:#6b6b6b; --line:#e6e3dc; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif; background:var(--cream); color:#1f1f1f; line-height:1.7; -webkit-text-size-adjust:100%; }
+  header { background:var(--dark); color:#fff; padding:calc(12px + env(safe-area-inset-top)) 18px 12px; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:19px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .chips button { font:inherit; font-size:13px; border:1px solid rgba(255,255,255,.5); background:transparent; color:#fff; border-radius:999px; padding:3px 12px; }
+  .chips button.on { background:#fff; color:var(--dark); }
+  main { max-width:760px; margin:0 auto; padding:16px; }
+  .bar { height:6px; background:#dcd8cf; border-radius:3px; overflow:hidden; margin-bottom:12px; }
+  .bar i { display:block; height:100%; background:var(--green); width:0; transition:width .2s; }
+  .card { background:#fff; border-radius:14px; padding:18px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .meta { font-size:12px; color:var(--muted); display:flex; justify-content:space-between; }
+  .meta span { background:var(--light); color:var(--dark); border-radius:4px; padding:0 7px; }
+  .q { font-size:18px; font-weight:bold; margin:8px 0 14px; }
+  .opts { display:grid; gap:9px; }
+  .opts button { font:inherit; font-size:16px; text-align:left; background:#fff; border:1.5px solid var(--line); border-radius:10px; padding:11px 14px; cursor:pointer; color:inherit; }
+  .opts button b { color:var(--muted); margin-right:6px; }
+  .opts button.ok { background:var(--green); border-color:var(--green); color:#fff; }
+  .opts button.ok b { color:#fff; }
+  .opts button.ng { background:#f7d9dd; border-color:#e8a5ae; }
+  .opts button:disabled { cursor:default; }
+  .res { margin-top:14px; font-weight:bold; font-size:17px; }
+  .exp { margin-top:6px; padding:10px 14px; background:#fdf6e6; border-radius:8px; font-size:15px; }
+  .exp::before { content:"💡 "; }
+  .next { margin-top:14px; width:100%; font:inherit; font-size:17px; font-weight:bold; background:var(--dark); color:#fff; border:none; border-radius:10px; padding:12px; }
+  .end h2 { margin:0 0 6px; color:var(--dark); }
+  .score { font-size:42px; font-weight:bold; color:var(--green); }
+  .end ul { padding-left:1.2em; font-size:14px; }
+  .end li { margin:6px 0; }
+  .end li small { display:block; color:var(--muted); }
+  .end button { font:inherit; font-size:16px; width:100%; margin-top:10px; border-radius:10px; padding:11px; border:1.5px solid var(--dark); background:#fff; color:var(--dark); font-weight:bold; }
+  .end button.p { background:var(--dark); color:#fff; }
+  .foot { font-size:12px; color:var(--muted); margin-top:18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>BA 予想問題クイズ</h1>
+  <div class="chips" id="chips"></div>
+</header>
+<main id="main"></main>
+<script>
+  const Q = [{"g": "ビバレッジ", "q": "フラットホワイトの説明として正しいものはどれでしょう？", "o": ["エスプレッソに泡立てたミルクを多めにのせた飲み物", "リストレットショットに、きめ細かいスチームミルクを合わせ、ドットで仕上げる飲み物", "エスプレッソと同量のスチームミルクを合わせたスペイン発祥の飲み物", "ドリップコーヒーにエスプレッソを1ショット加えた飲み物"], "a": [2], "e": "オーストラリア・ニュージーランド発祥。スターバックスではリストレット＋全乳のなめらかなマイクロフォーム、最後に白い「ドット」。選択肢3はコルタード、4はレッドアイ。"}, {"g": "ビバレッジ", "q": "「リストレット」ショットの特徴として正しいものはどれでしょう？", "o": ["通常より多くのお湯で長く抽出し、苦みが強い", "通常より少ないお湯で短く抽出し、甘みが強くなめらか", "ショットを2倍の量で抽出する", "ミルクと一緒に抽出する"], "a": [2], "e": "リストレット＝イタリア語で「制限された」。反対はロングショット（ルンゴ）＝多めのお湯で長く抽出、苦みが強め。"}, {"g": "ビバレッジ", "q": "コルタードはどこの国の言葉で、どんな意味でしょう？", "o": ["イタリア語で「しみのついた」", "スペイン語で「切った（割った）」", "フランス語で「小さい」", "ポルトガル語で「濃い」"], "a": [2], "e": "エスプレッソをほぼ同量のスチームミルクで「割る」。「しみのついた」はマキアート（イタリア語）。"}, {"g": "ビバレッジ", "q": "アフォガートの意味として正しいものはどれでしょう？", "o": ["溺れた", "冷やした", "泡立てた", "混ぜた"], "a": [1], "e": "イタリア語で「溺れた」。バニラアイスにエスプレッソをかけるデザート。"}, {"g": "ビバレッジ", "q": "ドリップコーヒーにエスプレッソを1ショット加えた飲み物の呼び名はどれでしょう？", "o": ["ブラックアイ", "デッドアイ", "レッドアイ", "ドッピオ"], "a": [3], "e": "1ショット＝レッドアイ、2ショット＝ブラックアイ、3ショット＝デッドアイ。ドッピオはエスプレッソのダブル。"}, {"g": "ビバレッジ", "q": "オリアート™ が最初に発売された都市はどこでしょう？", "o": ["シアトル", "ミラノ", "東京", "ニューヨーク"], "a": [2], "e": "2023年、ミラノで発売。シチリアの Partanna（パルタンナ）のエキストラバージンオリーブオイルを使用。ハワード・シュルツがシチリアで着想を得た。"}, {"g": "ビバレッジ", "q": "海外のスターバックスで人気の「ピンクドリンク」は、何をベースにした飲み物でしょう？", "o": ["ストロベリーアサイー リフレッシャー＋ココナッツミルク", "ピーチティー＋ミルク", "ハイビスカスティー＋レモネード", "ラズベリーシロップ＋ソーダ"], "a": [1], "e": "リフレッシャーにはグリーンコーヒーエキス（焙煎前の豆のエキス）が入っていて、カフェインがある。"}, {"g": "ビバレッジ", "q": "2026年秋にアメリカで新発売された「Chaider（チャイダー）」は何に着想を得たチャイでしょう？", "o": ["サイダー（りんごのホットドリンク）", "ジンジャーエール", "ほうじ茶", "ホットチョコレート"], "a": [1], "e": "2026年8月25日、パンプキンスパイスラテの復活と同時に登場。アメリカでは2026年に Ube（紫芋）ドリンク、Energy Refreshers なども展開。"}, {"g": "ビバレッジ", "q": "エスプレッソ用語の組み合わせで正しいものはどれでしょう？", "o": ["ブレベ＝ホイップクリームをのせる", "コンパナ＝ハーフ＆ハーフで作る", "マキアート＝エスプレッソにミルクの泡で「しるし」をつける", "ドッピオ＝シングルショット"], "a": [3], "e": "ブレベ＝ハーフ＆ハーフ（ミルクと生クリーム半々）、コンパナ＝ホイップクリームのせ、ドッピオ＝ダブル。キャラメル マキアートは「ミルクにエスプレッソでしるし」。"}, {"g": "器具", "q": "「パラゴン」を開発したのは誰でしょう？", "o": ["アルフォンソ・ビアレッティ", "サシャ・セスティック", "ピーター・シュラムボーム", "アラン・アドラー"], "a": [2], "e": "2015年ワールドバリスタチャンピオンのサシャ・セスティック（Nucleus）。冷やした金属の玉（チリングロック）で抽出直後のコーヒーを急冷し、香りを閉じこめる。"}, {"g": "器具", "q": "ケメックスを考案した人と年の組み合わせとして正しいものはどれでしょう？", "o": ["ピーター・シュラムボーム（1941年）", "メリタ・ベンツ（1908年）", "アラン・アドラー（2005年）", "アルフォンソ・ビアレッティ（1933年）"], "a": [1], "e": "ケメックス＝ドイツ出身の化学者シュラムボーム、MoMA永久展示。メリタ＝ドリッパーとペーパー、エアロプレス＝アドラー、モカポット＝ビアレッティ。"}, {"g": "器具", "q": "ハリオ「V60」の「60」は何を表しているでしょう？", "o": ["抽出時間60秒", "円錐の角度60度", "60ml用", "60年目のモデル"], "a": [2], "e": "円錐の角度が60度。大きな1つ穴とスパイラルリブ。"}, {"g": "器具", "q": "スターバックスの店舗で使っているエスプレッソマシン「マストレーナ」を製造しているのはどこの国の会社でしょう？", "o": ["イタリア", "スイス", "ドイツ", "アメリカ"], "a": [2], "e": "スイスのサーモプラン（Thermoplan）社がスターバックス専用に製造。リザーブ店舗のブラックイーグルはイタリアのビクトリア アルドゥイーノ社、モッドバーはカウンター下に機械を収めるタイプ。"}, {"g": "器具", "q": "Clover® について正しいものはどれでしょう？", "o": ["スターバックスが2008年に製造会社を買収した", "高い圧力で押し出すエスプレッソマシンである", "ペーパーフィルターで抽出する", "イタリアの会社が開発した"], "a": [1], "e": "バキュームプレス方式（底から吸い込む）、金属フィルター。最新の Clover Vertica はホッパー6つ、1杯約30秒。"}, {"g": "器具", "q": "ベトナムで一般的な、カップの上にのせて使う金属製の抽出器具はどれでしょう？", "o": ["ジャズベ", "フィン", "マキネッタ", "ネル"], "a": [2], "e": "カフェ フィン。練乳と合わせる「カフェ スア ダー」が有名。ベトナムは世界第2位の生産国（ほとんどがロブスタ）。"}, {"g": "器具", "q": "コーヒーを入れたあと、上下をひっくり返して抽出するイタリア・ナポリの器具はどれでしょう？", "o": ["ナポレターナ", "モカポット", "パーコレーター", "サイフォン"], "a": [1], "e": "フリップ式とも。モカポットは蒸気圧で押し上げる、パーコレーターは沸騰をくり返して循環させる。"}, {"g": "会社・歴史", "q": "スターバックスの創業年と場所の組み合わせとして正しいものはどれでしょう？", "o": ["1966年 サンフランシスコ", "1971年 シアトル パイクプレイスマーケット", "1982年 ミラノ", "1987年 シアトル"], "a": [2], "e": "創業者はジェリー・ボールドウィン、ゼブ・シーゲル、ゴードン・バウカーの3人。ハワード・シュルツは1982年入社、1983年ミラノ出張でエスプレッソバーに感動、1986年イル ジョルナーレ開業、1987年にスターバックスを買収。"}, {"g": "会社・歴史", "q": "スターバックスのロゴの「サイレン」の由来として正しいものはどれでしょう？", "o": ["16世紀の北欧の木版画に描かれた2つの尾をもつ人魚", "ギリシャ神話の女神の彫刻", "シアトルの港にあった船の飾り", "創業者の家族の肖像"], "a": [1], "e": "船乗りを魅了するサイレン＝人を惹きつけるコーヒー。名前は小説『白鯨』の一等航海士スターバックから。"}, {"g": "会社・歴史", "q": "日本1号店の開店日と店名の組み合わせとして正しいものはどれでしょう？", "o": ["1996年8月2日 銀座松屋通り店", "1996年4月1日 渋谷店", "1997年8月2日 銀座店", "1995年8月2日 表参道店"], "a": [1], "e": "北米以外で初めての店舗。2026年に日本上陸30周年（記念豆「スマトラ マサ デパン」、「THE STAR フラペチーノ」など）。"}, {"g": "会社・歴史", "q": "Our Values で「互いを理解し認め合う」と表現されているのはどれでしょう？", "o": ["CRAFT", "RESULTS", "COURAGE", "BELONGING"], "a": [4], "e": "CRAFT＝思いをかたちにする／RESULTS＝成果に責任をもつ／COURAGE＝勇気をもって向き合う／BELONGING＝互いを理解し認め合う／JOY＝楽しむことを力に。"}, {"g": "会社・歴史", "q": "Our Values の数はいくつでしょう？", "o": ["3つ", "4つ", "5つ", "6つ"], "a": [3], "e": "CRAFT・RESULTS・COURAGE・BELONGING・JOY の5つ。「私たちは、人間らしさを大切にしながら成長し続けます」。Our Promises はパートナー・お客様・生産者・コミュニティ・環境・株主の6つ。"}, {"g": "会社・歴史", "q": "2024年9月にスターバックスのCEOに就任し、「Back to Starbucks」を進めている人物はだれでしょう？", "o": ["ハワード・シュルツ", "ケビン・ジョンソン", "ブライアン・ニコル", "ラクスマン・ナラシンハン"], "a": [3], "e": "Back to Starbucks＝コーヒーハウスとしての原点回帰。人によるサービス（Green Apron Service）、メニューの見直しなど。"}, {"g": "会社・歴史", "q": "2025年に開催された初の「スターバックス グローバル バリスタ チャンピオンシップ」で優勝したのはどこの国の代表でしょう？", "o": ["アメリカ", "日本", "中国", "メキシコ"], "a": [2], "e": "2025年6月、ラスベガスで開催。日本代表（北海道の店長）が優勝。シグネチャービバレッジは「Blooming Yuzu Espresso」。世界約8万4千人のバリスタから選ばれた。2024年のアジア太平洋リージョナルは香港。"}, {"g": "会社・歴史", "q": "スターバックス リザーブ® ロースタリー 東京の建物を設計した建築家はだれでしょう？", "o": ["安藤忠雄", "隈研吾", "妹島和世", "坂茂"], "a": [2], "e": "2019年2月、中目黒の目黒川沿いに開業。高さ約17mの銅製キャスクには桜をモチーフにした銅板。4階建て（プリンチ、ティバーナ バー、アリビアーモ バー など）。"}, {"g": "会社・歴史", "q": "スターバックスのコーヒーで最初に販売されていたブレンドのひとつはどれでしょう？", "o": ["ハウス ブレンド", "パイクプレイス ロースト", "ライトノート ブレンド", "コモド ドラゴン ブレンド"], "a": [1], "e": "HOU＝スターバックス初のブレンドのひとつ。パイクプレイス ロースト＝2008年、ブロンド ロースト＝2011年。"}, {"g": "生産地", "q": "コーヒーベルトの範囲として正しいものはどれでしょう？", "o": ["北緯25度〜南緯25度付近（北回帰線と南回帰線の間）", "北緯45度〜赤道", "赤道〜南緯45度", "北緯10度〜南緯10度だけ"], "a": [1], "e": "「赤道をはさんだ帯」。標高・雨・気温の条件がそろう。スターバックスが購買するアラビカは標高900〜1800mが中心。"}, {"g": "生産地", "q": "世界で最もコーヒーの生産量が多い国はどこでしょう？", "o": ["コロンビア", "ベトナム", "ブラジル", "インドネシア"], "a": [3], "e": "1位ブラジル、2位ベトナム（ほぼロブスタ）。ブラジルは2021年に10か所目のFSC（バルジニャ）が開設。"}, {"g": "生産地", "q": "コーヒー発祥の地とされ、「ヤギ飼いカルディ」の伝説がある国はどこでしょう？", "o": ["イエメン", "エチオピア", "ケニア", "トルコ"], "a": [2], "e": "エチオピア（エアルーム種・ゲイシャの故郷）。イエメンのモカ港から世界へ輸出されたので「モカ」という名前が残っている。"}, {"g": "生産地", "q": "「ブルーマウンテン」はどこの国のコーヒーでしょう？", "o": ["ジャマイカ", "ハワイ（アメリカ）", "パナマ", "キューバ"], "a": [1], "e": "ハワイ島の「コナ」も有名（コペラニ ブレンドにコナ産10%）。パナマはゲイシャで有名。"}, {"g": "生産地", "q": "アラビカ種とロブスタ種の比較で正しいものはどれでしょう？", "o": ["ロブスタ種のほうが高地で育つ", "アラビカ種は自家受粉する", "アラビカ種のほうがカフェインが多い", "ロブスタ種のほうが病気に弱い"], "a": [2], "e": "アラビカ＝自家受粉・高地・病気に弱い・風味豊か。ロブスタ（カネフォラ）＝低地・病気に強い・カフェインが約2倍・苦みが強い。"}, {"g": "生産地", "q": "グアテマラ アンティグアを囲む3つの火山に入らないものはどれでしょう？", "o": ["アグア", "フエゴ", "アカテナンゴ", "キリマンジャロ"], "a": [4], "e": "キリマンジャロはタンザニア（アフリカ最高峰）。"}, {"g": "生産地", "q": "中央アメリカで最もコーヒー生産量が多い国はどこでしょう？", "o": ["コスタリカ", "ホンジュラス", "パナマ", "エルサルバドル"], "a": [2], "e": "エルサルバドル＝パカマラ、コスタリカ＝ハシエンダ アルサシア・タラス、パナマ＝ゲイシャ。"}, {"g": "生産地", "q": "「千の丘の国」と呼ばれ、2009年にアフリカ初のFSCが開設された国はどこでしょう？", "o": ["ケニア", "ルワンダ", "エチオピア", "ブルンジ"], "a": [2], "e": "アフリカのFSC：ルワンダ キガリ（2009）→ タンザニア ムベヤ（2011）→ エチオピア アディスアベバ。"}, {"g": "生産地", "q": "スマトラ島について正しいものはどれでしょう？", "o": ["インドネシアの東の端にある", "面積は日本より大きい", "コーヒーの多くは乾燥式で加工される", "スターバックスが扱い始めたのは2000年代"], "a": [2], "e": "インドネシアの西の大きな島。半水洗式（ウェットハル）が主流。スターバックスは1971年から扱っている。"}, {"g": "生産地", "q": "スラウェシ島の形として知られているのはどれでしょう？", "o": ["K の字のような形", "まるい形", "細長いバナナのような形", "三角形"], "a": [1], "e": "インドネシア中央の「K字」の島（トラジャが有名）。西から：スマトラ → ジャワ → バリ → フローレス（南の小さな島々）、北にカリマンタン（ボルネオ）、東にパプア。"}, {"g": "ハワイ", "q": "コナ コーヒーが栽培されているのはどの島でしょう？", "o": ["オアフ島", "マウイ島", "ハワイ島", "カウアイ島"], "a": [3], "e": "ハワイ島（ビッグアイランド）の西側、コナ地区。カウ（南側）、プナ（東側）もハワイ島の産地。"}, {"g": "ハワイ", "q": "コナの産地が広がる斜面の2つの火山の組み合わせとして正しいものはどれでしょう？", "o": ["フアラライ山とマウナロア山", "キラウエア山とダイヤモンドヘッド", "マウナケア山とハレアカラ山", "フジ山とキリマンジャロ山"], "a": [1], "e": "火山性の土壌に加えて、午後になると雲がかかって自然の日よけになるのがコナの特徴。"}, {"g": "ハワイ", "q": "ハワイで最初にコーヒーの木が植えられた島はどこでしょう？（1825年）", "o": ["ハワイ島", "オアフ島", "カウアイ島", "モロカイ島"], "a": [2], "e": "1825年にオアフ島で植えられ、1828年に宣教師サミュエル・ラグルズがコナに持ちこんだ。"}, {"g": "ハワイ", "q": "ハワイ州の法律で「コナ ブレンド」と表示するために必要なコナ産コーヒーの割合はどれでしょう？", "o": ["5%以上", "10%以上", "50%以上", "100%"], "a": [2], "e": "スターバックスの「コペラニ ブレンド」にもコナ産が10%入っている。100%コナ産なら「100% Kona」と表示できる。"}, {"g": "ハワイ", "q": "アメリカ最大のコーヒー農園（カウアイ コーヒー）があるのはどの島でしょう？", "o": ["カウアイ島", "ラナイ島", "マウイ島", "オアフ島"], "a": [1], "e": "ハワイの主な産地：カウアイ島・オアフ島・モロカイ島・マウイ島・ハワイ島（コナ・カウ・プナ）。毎年11月にコナ コーヒー カルチュラル フェスティバルが開かれる。"}];
+  const KEY = 'ba-yosou-wrong';
+  const genres = ['ぜんぶ', ...new Set(Q.map((q) => q.g)), 'まちがえた問題'];
+  let genre = 'ぜんぶ', list = [], i = 0, right = 0, missed = [];
+  const wrongSet = () => new Set(JSON.parse(localStorage.getItem(KEY) || '[]'));
+  const saveWrong = (s) => localStorage.setItem(KEY, JSON.stringify([...s]));
+  const shuffle = (a) => { a = a.slice(); for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
+
+  function start(g, only) {
+    genre = g;
+    let pool = Q.map((q, n) => ({ ...q, n }));
+    if (g === 'まちがえた問題') { const w = wrongSet(); pool = pool.filter((q) => w.has(q.n)); }
+    else if (g !== 'ぜんぶ') pool = pool.filter((q) => q.g === g);
+    if (only) pool = pool.filter((q) => only.includes(q.n));
+    list = shuffle(pool); i = 0; right = 0; missed = [];
+    chips(); show();
+  }
+  function chips() {
+    const w = wrongSet().size;
+    document.getElementById('chips').innerHTML = genres.map((g) =>
+      `<button class="${g === genre ? 'on' : ''}" data-g="${g}">${g}${g === 'まちがえた問題' ? `（${w}）` : ''}</button>`).join('');
+  }
+  document.getElementById('chips').onclick = (e) => { const b = e.target.closest('button'); if (b) start(b.dataset.g); };
+
+  function show() {
+    const m = document.getElementById('main');
+    if (!list.length) { m.innerHTML = '<div class="card">この中に問題がありません。<br>（まちがえた問題がまだないときは、先に「ぜんぶ」を解いてね）</div>'; return; }
+    if (i >= list.length) return end();
+    const q = list[i];
+    m.innerHTML = `<div class="bar"><i style="width:${i / list.length * 100}%"></i></div>
+      <div class="card"><div class="meta"><span>${q.g}</span>${i + 1} / ${list.length}　正解 ${right}</div>
+      <div class="q">${q.q}</div>
+      <div class="opts">${q.o.map((o, k) => `<button data-k="${k + 1}"><b>${k + 1}</b>${o}</button>`).join('')}</div>
+      <div id="after"></div></div>`;
+    m.querySelectorAll('.opts button').forEach((b) => b.onclick = () => answer(+b.dataset.k));
+    window.scrollTo(0, 0);
+  }
+  function answer(k) {
+    const q = list[i], ok = q.a.includes(k), w = wrongSet();
+    document.querySelectorAll('.opts button').forEach((b) => {
+      b.disabled = true;
+      if (q.a.includes(+b.dataset.k)) b.classList.add('ok');
+      else if (+b.dataset.k === k) b.classList.add('ng');
+    });
+    if (ok) { right++; w.delete(q.n); } else { missed.push(q); w.add(q.n); }
+    saveWrong(w); chips();
+    document.getElementById('after').innerHTML = `<div class="res" style="color:${ok ? 'var(--green)' : '#b3263a'}">${ok ? '⭕ 正解！' : '❌ ざんねん'}</div>
+      <div class="exp">${q.e}</div><button class="next" id="nx">${i + 1 < list.length ? '次の問題 →' : '結果を見る'}</button>`;
+    document.getElementById('nx').onclick = () => { i++; show(); };
+    document.getElementById('nx').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  function end() {
+    const m = document.getElementById('main');
+    m.innerHTML = `<div class="card end"><h2>おつかれさま！</h2>
+      <div class="score">${right} / ${list.length}</div>
+      ${missed.length ? `<h3>まちがえた問題</h3><ul>${missed.map((q) => `<li>${q.q}<small>答え：${q.a.map((a) => q.o[a - 1]).join('・')}</small></li>`).join('')}</ul>
+      <button class="p" id="retry">まちがえた ${missed.length} 問だけもう一度</button>` : '<p>全問正解！🎉</p>'}
+      <button id="again">最初からやり直す</button></div>`;
+    if (missed.length) document.getElementById('retry').onclick = () => start(genre, missed.map((q) => q.n));
+    document.getElementById('again').onclick = () => start(genre);
+  }
+  start('ぜんぶ');
+</script>
+<p class="foot" style="max-width:760px;margin:0 auto;padding:0 16px 40px">一般に公開されている情報をもとに自分用に作った予想問題です。まちがえた問題はこの端末に記録され、「まちがえた問題」から復習できます。</p>
+</body>
+</html>

@@ -125,14 +125,21 @@
   @media (orientation: landscape) and (min-width: 900px) {
     canvas#pad { height: calc(100vh - 230px); min-height: 360px; }
   }
-  .blanks { display: grid; gap: 10px; margin-top: 14px; }
-  .blank { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .blank .bk { min-width: 2.2em; font-weight: 700; color: var(--green-dark); font-size: 20px; text-align: center; }
-  .ans-in { flex: 1; min-width: 200px; font: inherit; font-size: 22px; padding: 12px 14px; min-height: 60px; border: 2px solid #cfcac0; border-radius: 10px; background: #fffef9; }
-  .ans-in:focus { outline: none; border-color: var(--green); }
-  .blank.ok .ans-in { border-color: var(--o); background: #eef7f1; }
-  .blank.ng .ans-in { border-color: var(--x); background: #fbeeee; }
-  .blank .mark { width: 100%; padding-left: 3.2em; font-size: 16px; font-weight: 700; color: var(--x); }
+  .right { display: grid; gap: 14px; align-content: start; }
+  .notebook { background: #fffef8; border-radius: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); padding: 14px 18px 18px 46px; position: relative;
+    background-image: linear-gradient(90deg, transparent 34px, #f0b8b8 34px, #f0b8b8 36px, transparent 36px); }
+  .nb-head { font-weight: 700; color: var(--green-dark); font-size: 15px; margin-bottom: 4px; }
+  .nb-head span { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 10px; }
+  .blank { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; border-bottom: 1.5px solid #c9d8e6; padding-top: 10px; }
+  .blank .bk { min-width: 1.8em; font-weight: 700; color: var(--green-dark); font-size: 20px; text-align: center; padding-bottom: 12px; }
+  .ans-in { flex: 1; min-width: 160px; font: inherit; font-size: 26px; padding: 8px 6px; min-height: 76px; border: none; border-radius: 0; background: transparent; color: #1a3a8a; font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif; }
+  .ans-in:focus { outline: none; background: rgba(0,112,74,0.05); }
+  .blank.ok { border-bottom-color: var(--o); }
+  .blank.ng { border-bottom-color: var(--x); }
+  .blank.ok .ans-in { background: #eef7f1; }
+  .blank.ng .ans-in { background: #fbeeee; }
+  .notebook .next-row { margin-top: 16px; }
+  .blank .mark { width: 100%; padding: 0 0 8px 2.6em; font-size: 16px; font-weight: 700; color: var(--x); }
   .blank.ok .mark { color: var(--o); }
   .blank .mark:empty { display: none; }
   .empty { text-align: center; color: var(--muted); padding: 40px 10px; line-height: 1.8; }
@@ -533,7 +540,7 @@
     const bl = ch ? null : blanksOf(current.a);
     const padOpen = !!settings.padOpen;
     body.innerHTML = `
-      <div class="study ${padOpen ? '' : 'nopad'}">
+      <div class="study ${padOpen || bl ? '' : 'nopad'}">
         <div class="card">
           <div class="meta">
             <span class="badge ${s}">${LABEL[s]}</span>
@@ -549,9 +556,6 @@
           <div id="result"></div>
           <div class="actions" id="reveal-row" style="display:none">` : `
           <div class="question">${esc(current.q)}</div>
-          ${bl ? `<div class="blanks">${bl.map((b, k) => `<label class="blank"><span class="bk">${esc(b[0] || '答え')}</span><input class="ans-in" data-k="${k}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="${k + 1 < bl.length ? 'next' : 'done'}"><span class="mark"></span></label>`).join('')}</div>
-          <div class="next-row" id="check-row"><button class="btn" id="check">答え合わせ</button></div>
-          <div id="result"></div>` : ''}
           <div class="answer hidden" id="answer">${esc(current.a)}</div>
           <div class="actions" id="reveal-row">`}
             <button class="btn${bl ? ' sub' : ''}" id="reveal" style="flex:1">${bl ? 'わからない（答えを見る）' : '答えを見る'}</button>
@@ -564,6 +568,13 @@
           </div>
           <div class="pad-toggle"><button class="btn sub" id="pad-toggle">${padOpen ? '✍️ 手書きメモを閉じる' : '✍️ 手書きメモを開く'}</button></div>
         </div>
+        <div class="right">
+        ${bl ? `<div class="notebook">
+          <div class="nb-head">ノート<span>ペンで線の上に書くと文字になります</span></div>
+          ${bl.map((b, k) => `<label class="blank"><span class="bk">${esc(b[0] || '答え')}</span><input class="ans-in" data-k="${k}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="${k + 1 < bl.length ? 'next' : 'done'}"><span class="mark"></span></label>`).join('')}
+          <div class="next-row" id="check-row"><button class="btn" id="check">答え合わせ</button></div>
+          <div id="result"></div>
+        </div>` : ''}
         <div class="pad-wrap" style="${padOpen ? '' : 'display:none'}">
           <div class="pad-tools">
             <button class="btn sub" id="pad-clear">消す</button>
@@ -572,6 +583,7 @@
             <span class="hint">答えを思い出してから書いてみよう</span>
           </div>
           <canvas id="pad"></canvas>
+        </div>
         </div>
       </div>`;
     $('#pad-toggle').onclick = () => { settings.padOpen = !settings.padOpen; saveS(); drawCard(); };

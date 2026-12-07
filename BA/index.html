@@ -106,7 +106,7 @@
   .grade .x { background: var(--x); }
   .grade .t { background: var(--t); }
   .grade .o { background: var(--o); }
-  .pad-wrap { position: relative; }
+  .pad-wrap { position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .pad-tools { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
   .pad-tools .hint { font-size: 12px; color: var(--muted); }
   canvas#pad {
@@ -116,6 +116,9 @@
     border-radius: 14px;
     box-shadow: 0 1px 3px rgba(0,0,0,0.08);
     touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
     display: block;
     background-image: repeating-linear-gradient(transparent, transparent 47px, #e8e8e8 47px, #e8e8e8 48px);
   }
@@ -566,7 +569,6 @@
     };
     $('#skip').onclick = () => { skipped.set(current.id, ++skipSeq); next(); };
     document.querySelectorAll('#grade button').forEach((b) => (b.onclick = () => grade(b.dataset.g)));
-    $('#pen-only').onchange = (e) => { settings.penOnly = e.target.checked; saveS(); };
     setupPad();
   }
 
@@ -850,7 +852,13 @@
       const r = canvas.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top, p: e.pointerType === 'pen' ? (e.pressure || 0.5) : 0.5 };
     };
+    // iPadのSafariがペンの動きを「スクロール」や「文字の選択」と勘ちがいして線が途切れないようにする
+    canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+    canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    $('#pen-only').onchange = (e) => { settings.penOnly = e.target.checked; saveS(); };
     canvas.onpointerdown = (e) => {
+      e.preventDefault();
       // Apple Pencilを一度使ったら、手のひらで線が入らないようにペンだけにする
       if (e.pointerType === 'pen' && !settings.penOnly) {
         settings.penOnly = true;
@@ -858,13 +866,14 @@
         const cb = $('#pen-only');
         if (cb) cb.checked = true;
       }
-      if (settings.penOnly && e.pointerType !== 'pen') return;
-      canvas.setPointerCapture(e.pointerId);
+      if (settings.penOnly && e.pointerType !== 'pen') { toast('いまは「ペンだけで書く」になっています（指で書くならチェックを外してね）'); return; }
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
       drawing = [pt(e)];
       strokes.push(drawing);
     };
     canvas.onpointermove = (e) => {
       if (!drawing) return;
+      e.preventDefault();
       const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
       evs.forEach((ev) => drawing.push(pt(ev)));
       drawStroke(drawing.slice(-evs.length - 1));
@@ -873,7 +882,9 @@
     $('#pad-clear').onclick = () => { strokes = []; redraw(); };
     $('#pad-undo').onclick = () => { strokes.pop(); redraw(); };
     resize();
-    window.onresize = resize;
+    // Safariのツールバーが出たり消えたりしただけ（幅が同じ）なら、書いた線を消さない
+    let lastW = canvas.getBoundingClientRect().width;
+    window.onresize = () => { const w = canvas.getBoundingClientRect().width; if (w !== lastW) { lastW = w; resize(); } };
   }
 
   // ---------- 進み具合 ----------

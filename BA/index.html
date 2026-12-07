@@ -150,6 +150,7 @@
   .blank .mark { width: 100%; padding: 0 0 8px 2.6em; font-size: 16px; font-weight: 700; color: var(--x); }
   .blank.ok .mark { color: var(--o); }
   .blank .mark:empty { display: none; }
+  .qimg { display: block; width: 100%; height: auto; margin-top: 12px; border-radius: 8px; border: 1px solid #e3ded4; }
   .empty { text-align: center; color: var(--muted); padding: 40px 10px; line-height: 1.8; }
 
   /* 冊子（紙の電車版と同じ見た目） */
@@ -574,7 +575,8 @@
           <div id="result"></div>
           <div class="actions" id="reveal-row" style="display:none">` : `
           <div class="question">${esc(current.q)}</div>
-          <div class="answer hidden" id="answer">${esc(current.a)}</div>
+          ${current.img ? `<img class="qimg" src="${esc(current.img)}" alt="地図">` : ''}
+          <div class="answer hidden" id="answer">${esc(current.a)}${current.aimg ? `<img class="qimg" src="${esc(current.aimg)}" alt="答えの地図">` : ''}</div>
           <div class="actions" id="reveal-row">`}
             <button class="btn${bl ? ' sub' : ''}" id="reveal" style="flex:1">${bl ? 'わからない（答えを見る）' : '答えを見る'}</button>
             <button class="btn sub" id="skip">とばす</button>
@@ -1247,6 +1249,8 @@
       let added = 0, updated = 0;
       valid.forEach((q) => {
         const item = { id: String(q.id), chapter: q.chapter || '', section: q.section || '', q: String(q.q), a: String(q.a) };
+        if (q.img) item.img = String(q.img);
+        if (q.aimg) item.aimg = String(q.aimg);
         const old = byId.get(item.id);
         // iPadで直した問題は上書きしない
         if (old && old.edited) return;

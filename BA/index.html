@@ -343,6 +343,12 @@
         <option value="new">まだ解いていない問題</option>
         <option value="all">全部を順番に</option>
       </select>
+      <label>形式</label>
+      <select id="f-kind">
+        <option value="">ぜんぶ</option>
+        <option value="c">4択だけ（タップで自動丸つけ）</option>
+        <option value="w">書いて答える問題だけ</option>
+      </select>
     </div>
     <div id="study-body"></div>
   </div>
@@ -483,7 +489,8 @@
   }
 
   function pool() {
-    return questions.filter((q) => q.a && (!settings.chapter || (q.chapter || 'その他') === settings.chapter));
+    return questions.filter((q) => q.a && (!settings.chapter || (q.chapter || 'その他') === settings.chapter)
+      && (!settings.kind || (settings.kind === 'c') === !!parseChoice(q)));
   }
 
   function pickNext() {
@@ -521,6 +528,7 @@
   function renderStudy() {
     fillChapterSelect($('#f-chapter'), settings.chapter);
     $('#f-mode').value = settings.mode;
+    $('#f-kind').value = settings.kind || '';
     if (!current || !pool().includes(current)) current = pickNext();
     drawCard();
   }
@@ -545,8 +553,8 @@
     const counts = { x: 0, t: 0, o: 0, n: 0 };
     list.forEach((q) => counts[statusOf(q.id)]++);
     const ch = parseChoice(current);
-    const bl = ch ? null : blanksOf(current.a);
-    const padOpen = !!settings.padOpen;
+    const bl = ch || !settings.typeMode ? null : blanksOf(current.a);
+    const padOpen = !!settings.padOpen || !ch;  // 書いて答える問題は、いつも右に大きなノートを出す
     body.innerHTML = `
       <div class="study ${padOpen || bl ? '' : 'nopad'}">
         <div class="card">
@@ -574,11 +582,11 @@
             <button class="t" data-g="t">△<small>迷った</small></button>
             <button class="o" data-g="o">◎<small>すぐ答えられた</small></button>
           </div>
-          <div class="pad-toggle"><button class="btn sub" id="pad-toggle">${padOpen ? '✍️ 手書きメモを閉じる' : '✍️ 手書きメモを開く'}</button></div>
+          ${ch ? `<div class="pad-toggle"><button class="btn sub" id="pad-toggle">${padOpen ? '✍️ 手書きメモを閉じる' : '✍️ 手書きメモを開く'}</button></div>` : ''}
         </div>
         <div class="right">
         ${bl ? `<div class="notebook">
-          <div class="nb-head">ノート<span>${settings.typeMode ? '文字で入力（iPadはスクリブルでも書けます）' : '線の上に手書きで答えを書いてね'}</span><button class="nb-mode" id="nb-mode">${settings.typeMode ? '✍️ 手書きにする' : '⌨️ 文字で入力'}</button></div>
+          <div class="nb-head">ノート<span>文字で入力すると自動で丸つけ</span><button class="nb-mode" id="nb-mode">✍️ 手書きにもどす</button></div>
           ${bl.map((b, k) => settings.typeMode
             ? `<label class="blank"><span class="bk">${esc(b[0] || '答え')}</span><input class="ans-in" data-k="${k}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="${k + 1 < bl.length ? 'next' : 'done'}"><span class="mark"></span></label>`
             : `<div class="blank ink-row" data-k="${k}"><span class="bk">${esc(b[0] || '答え')}</span><div class="ink-box"><canvas class="ink-c"></canvas><button class="ink-clr" type="button">消す</button></div><span class="mark"></span></div>`).join('')}
@@ -590,15 +598,16 @@
             <button class="btn sub" id="pad-clear">消す</button>
             <button class="btn sub" id="pad-undo">1つ戻す</button>
             <label style="font-size:14px"><input type="checkbox" id="pen-only" ${settings.penOnly ? 'checked' : ''}> ペンだけで書く</label>
-            <span class="hint">答えを思い出してから書いてみよう</span>
+            ${ch ? '<span class="hint">答えを思い出してから書いてみよう</span>' : `<span class="hint">書いたら「答えを見る」→ 自分で ✕△◎</span><button class="btn sub" id="to-type" style="margin-left:auto">⌨️ 文字で入力</button>`}
           </div>
           <canvas id="pad"></canvas>
         </div>
         </div>
       </div>`;
-    $('#pad-toggle').onclick = () => { settings.padOpen = !settings.padOpen; saveS(); drawCard(); };
+    if ($('#pad-toggle')) $('#pad-toggle').onclick = () => { settings.padOpen = !settings.padOpen; saveS(); drawCard(); };
     if (ch) { setupChoices(ch); setupPad(); return; }
     if (bl) setupBlanks(bl);
+    if ($('#to-type')) $('#to-type').onclick = () => { settings.typeMode = true; saveS(); drawCard(); };
     $('#reveal').onclick = () => {
       $('#answer').classList.remove('hidden');
       $('#reveal-row').style.display = 'none';
@@ -828,6 +837,7 @@
   }
 
   $('#f-chapter').onchange = (e) => { settings.chapter = e.target.value; saveS(); seqIndex = 0; current = pickNext(); drawCard(); };
+  $('#f-kind').onchange = (e) => { settings.kind = e.target.value; saveS(); seqIndex = 0; current = pickNext(); drawCard(); };
   $('#f-mode').onchange = (e) => { settings.mode = e.target.value; saveS(); seqIndex = 0; current = pickNext(); drawCard(); };
 
   // ---------- 冊子 ----------

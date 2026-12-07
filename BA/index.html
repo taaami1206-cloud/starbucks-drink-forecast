@@ -427,6 +427,8 @@
   const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
   let questions = load(QKEY, null) || SAMPLE.slice();
+  // 完璧セットの4択はやめたので、残っていたら開いたときに消す
+  if (questions.some((q) => /^kp[a-z]-d4-/.test(q.id))) { questions = questions.filter((q) => !/^kp[a-z]-d4-/.test(q.id)); localStorage.setItem(QKEY, JSON.stringify(questions)); }
   let progress = load(PKEY, {});
   let settings = load(SKEY, { chapter: '', mode: 'smart', penOnly: false, lchapter: '' });
   const saveQ = () => save(QKEY, questions);

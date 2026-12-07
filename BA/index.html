@@ -125,6 +125,16 @@
   @media (orientation: landscape) and (min-width: 900px) {
     canvas#pad { height: calc(100vh - 230px); min-height: 360px; }
   }
+  .blanks { display: grid; gap: 10px; margin-top: 14px; }
+  .blank { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .blank .bk { min-width: 2.2em; font-weight: 700; color: var(--green-dark); font-size: 20px; text-align: center; }
+  .ans-in { flex: 1; min-width: 200px; font: inherit; font-size: 22px; padding: 12px 14px; min-height: 60px; border: 2px solid #cfcac0; border-radius: 10px; background: #fffef9; }
+  .ans-in:focus { outline: none; border-color: var(--green); }
+  .blank.ok .ans-in { border-color: var(--o); background: #eef7f1; }
+  .blank.ng .ans-in { border-color: var(--x); background: #fbeeee; }
+  .blank .mark { width: 100%; padding-left: 3.2em; font-size: 16px; font-weight: 700; color: var(--x); }
+  .blank.ok .mark { color: var(--o); }
+  .blank .mark:empty { display: none; }
   .empty { text-align: center; color: var(--muted); padding: 40px 10px; line-height: 1.8; }
 
   /* 冊子（紙の電車版と同じ見た目） */
@@ -520,6 +530,7 @@
     const counts = { x: 0, t: 0, o: 0, n: 0 };
     list.forEach((q) => counts[statusOf(q.id)]++);
     const ch = parseChoice(current);
+    const bl = ch ? null : blanksOf(current.a);
     const padOpen = !!settings.padOpen;
     body.innerHTML = `
       <div class="study ${padOpen ? '' : 'nopad'}">
@@ -538,9 +549,12 @@
           <div id="result"></div>
           <div class="actions" id="reveal-row" style="display:none">` : `
           <div class="question">${esc(current.q)}</div>
+          ${bl ? `<div class="blanks">${bl.map((b, k) => `<label class="blank"><span class="bk">${esc(b[0] || '答え')}</span><input class="ans-in" data-k="${k}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="${k + 1 < bl.length ? 'next' : 'done'}"><span class="mark"></span></label>`).join('')}</div>
+          <div class="next-row" id="check-row"><button class="btn" id="check">答え合わせ</button></div>
+          <div id="result"></div>` : ''}
           <div class="answer hidden" id="answer">${esc(current.a)}</div>
           <div class="actions" id="reveal-row">`}
-            <button class="btn" id="reveal" style="flex:1">答えを見る</button>
+            <button class="btn${bl ? ' sub' : ''}" id="reveal" style="flex:1">${bl ? 'わからない（答えを見る）' : '答えを見る'}</button>
             <button class="btn sub" id="skip">とばす</button>
           </div>
           <div class="grade" id="grade">
@@ -562,6 +576,7 @@
       </div>`;
     $('#pad-toggle').onclick = () => { settings.padOpen = !settings.padOpen; saveS(); drawCard(); };
     if (ch) { setupChoices(ch); setupPad(); return; }
+    if (bl) setupBlanks(bl);
     $('#reveal').onclick = () => {
       $('#answer').classList.remove('hidden');
       $('#reveal-row').style.display = 'none';
@@ -606,6 +621,83 @@
       else { picked.add(n); finish(); }
     }));
     const c = $('#check'); if (c) c.onclick = () => { if (!picked.size) { toast('えらんでから押してね'); return; } finish(); };
+  }
+
+  // ---------- 穴埋めを入力（iPadはスクリブルで手書き）して自動で丸つけ ----------
+  function blanksOf(a) {
+    if (!a) return null;
+    const lines = a.split('\n').map((l) => l.trim()).filter((l) => l && !/^(※|→|💡|（⑭⑮)/.test(l));
+    const out = [];
+    for (const ln of lines) {
+      for (const seg of ln.split(/\s+\/\s+/)) {
+        const m = seg.match(/^([①-⑳㉑-㉟❶-❿])\s*(.+)$/) || seg.match(/^([a-zA-Z])[.:：]?\s+(.+)$/) || seg.match(/^(\(\d{1,2}\)|（\d{1,2}）)\s*(.+)$/);
+        if (m) out.push([m[1], m[2].trim(), []]);
+        else if (out.length && out[0][0] !== null) out[out.length - 1][2].push(seg);  // 英語の表記など → 別の正解として受けつける
+        else if (out.length) return null;
+        else out.push([null, seg, []]);
+      }
+    }
+    if (!out.length || out.length > 12 || (out.length > 1 && out.some((b) => b[0] === null))) return null;
+    if (out.some((b) => b[1].length > 60)) return null;
+    return out;
+  }
+  const kata = (t) => t.replace(/[\u3041-\u3096]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
+  const norm = (t) => kata((t || '').normalize('NFKC').toLowerCase()).replace(/[\s・･·®™「」『』"'’、。,.\-ｰ〜~]/g, '');
+  function alts(v) {
+    const set = new Set([pre(v)]);
+    v.split('／').map(pre).forEach((w) => { set.add(w); w.split(/[/、,]|または/).forEach((x) => set.add(pre(x))); });
+    [...set].forEach((x) => { set.add(x.replace(/[（(][^）)]*[）)]/g, '')); (x.match(/[（(]([^）)]+)[）)]/g) || []).forEach((y) => set.add(y.slice(1, -1))); });
+    return [...set].map(norm).filter((x) => x);
+  }
+  function pre(t) { return t.trim().replace(/^(コク|酸味|地域|加工方法|ローストレベル)\s*[：:]\s*/, ''); }
+  function judge(input, v) {
+    const KANA = { 'ハイ': 'high', 'ロー': 'low', 'ミディアム': 'medium', 'ミドル': 'medium', 'フル': 'full', 'ライト': 'light', 'ブロンド': 'blonde', 'ダーク': 'dark' };
+    const a = KANA[norm(pre(input))] || norm(pre(input));
+    if (!a) return false;
+    return alts(v).some((e) => a === e
+      || (/^\d+$/.test(a) && e.replace(/\D/g, '') === a)
+      || (a.length >= 2 && e.includes(a) && a.length >= e.length * 0.6)
+      || (e.length >= 2 && a.includes(e) && e.length >= a.length * 0.6));
+  }
+  function setupBlanks(bl) {
+    const ins = [...document.querySelectorAll('.ans-in')];
+    let done = false;
+    const check = () => {
+      if (done) return;
+      if (!ins.some((x) => x.value.trim())) { toast('書いてから押してね（わからなければ「わからない」）'); return; }
+      done = true;
+      let ok = 0;
+      ins.forEach((x) => {
+        const b = bl[+x.dataset.k], r = judge(x.value, [b[1], ...b[2]].join('／'));
+        if (r) ok++;
+        x.readOnly = true;
+        x.parentElement.classList.add(r ? 'ok' : 'ng');
+        x.parentElement.querySelector('.mark').textContent = r ? '⭕' : '❌ ' + b[1];
+      });
+      const g = ok === bl.length ? 'o' : ok ? 't' : 'x';
+      recordGrade(current.id, g);
+      skipped.delete(current.id);
+      $('#check-row').style.display = 'none';
+      $('#reveal-row').style.display = 'none';
+      $('#answer').classList.remove('hidden');
+      $('#result').innerHTML = `
+        <div class="judge ${g === 'o' ? 'ok' : 'ng'}">${g === 'o' ? '⭕ 正解！' : `${ok} / ${bl.length} 正解（記録は ${LABEL[g]}）`}</div>
+        <div class="next-row">
+          <button class="btn" id="go-next">次の問題へ</button>
+          <span class="fix">記録を変える：<button data-fix="x">✕</button><button data-fix="t">△</button><button data-fix="o">◎</button></span>
+        </div>`;
+      $('#go-next').onclick = () => next();
+      document.querySelectorAll('[data-fix]').forEach((b) => (b.onclick = () => {
+        const p = progress[current.id]; if (p) { p.s = b.dataset.fix; p.streak = b.dataset.fix === 'o' ? Math.max(1, p.streak) : 0; saveP(); }
+        toast('記録を ' + LABEL[b.dataset.fix] + ' にしました');
+      }));
+    };
+    $('#check').onclick = check;
+    ins.forEach((x, k) => x.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      if (ins[k + 1]) ins[k + 1].focus(); else check();
+    }));
   }
 
   function recordGrade(id, g) {

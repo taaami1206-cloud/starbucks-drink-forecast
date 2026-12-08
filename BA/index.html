@@ -151,6 +151,7 @@
   .blank.ok .mark { color: var(--o); }
   .blank .mark:empty { display: none; }
   .qimg { display: block; width: 100%; height: auto; margin-top: 12px; border-radius: 8px; border: 1px solid #e3ded4; }
+  .qimg.photo { width: auto; max-width: 100%; max-height: 46vh; margin-left: auto; margin-right: auto; }
   .empty { text-align: center; color: var(--muted); padding: 40px 10px; line-height: 1.8; }
 
   /* 冊子（紙の電車版と同じ見た目） */
@@ -575,8 +576,8 @@
           <div id="result"></div>
           <div class="actions" id="reveal-row" style="display:none">` : `
           <div class="question">${esc(current.q)}</div>
-          ${current.img ? `<img class="qimg" src="${esc(current.img)}" alt="地図">` : ''}
-          <div class="answer hidden" id="answer">${esc(current.a)}${current.aimg ? `<img class="qimg" src="${esc(current.aimg)}" alt="答えの地図">` : ''}</div>
+          ${current.img ? `<img class="qimg${current.img.startsWith('data:') ? ' photo' : ''}" src="${esc(current.img)}" alt="図">` : ''}
+          <div class="answer hidden" id="answer">${esc(current.a)}${current.aimg ? `<img class="qimg${current.aimg.startsWith('data:') ? ' photo' : ''}" src="${esc(current.aimg)}" alt="答えの図">` : ''}</div>
           <div class="actions" id="reveal-row">`}
             <button class="btn${bl ? ' sub' : ''}" id="reveal" style="flex:1">${bl ? 'わからない（答えを見る）' : '答えを見る'}</button>
             <button class="btn sub" id="skip">とばす</button>
